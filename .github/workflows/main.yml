@@ -1,0 +1,42 @@
+name: Build Nina IDE (Windows EXE)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ensure src directory structure
+        shell: pwsh
+        run: |
+          if (-not (Test-Path src)) { New-Item -ItemType Directory -Path src | Out-Null }
+          Get-ChildItem -Filter *.rs | Move-Item -Destination src\ -Force
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build Release EXE (No Console Window)
+        run: cargo build --release
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\release\nina_ide.exe dist\NinaIDE.exe
+          if (Test-Path README.md) { Copy-Item README.md dist\README.md }
+          Compress-Archive -Path dist\* -DestinationPath NinaIDE-Windows-x64.zip -Force
+
+      - name: Upload NinaIDE-Windows-x64.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: NinaIDE-Windows-x64
+          path: NinaIDE-Windows-x64.zip
